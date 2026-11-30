@@ -3,6 +3,7 @@
     v-if="shoppingList"
     class="md-container"
   >
+    <div class="d-print-none">
     <BaseDialog
       v-model="state.checkAllDialog"
       bottom-sheet
@@ -114,6 +115,11 @@
                   ],
                 },
                 {
+                  icon: $globals.icons.printer,
+                  text: $t('general.print'),
+                  event: 'print',
+                },
+                {
                   icon: $globals.icons.checkboxMultipleMarkedOutline,
                   text: $t('shopping-list.check-all-items'),
                   event: 'check',
@@ -141,6 +147,7 @@
               @edit="edit = true"
               @three-dot="threeDot = true"
               @check="openCheckAll"
+              @print="printShoppingList"
               @copy-plain="copyListItems('plain')"
               @copy-markdown="copyListItems('markdown')"
               @reorder-labels="toggleReorderLabelsDialog()"
@@ -378,6 +385,11 @@
       </section>
     </v-lazy>
     <WakelockSwitch />
+    </div>
+    <ShoppingListPrintView
+      :shopping-list="shoppingList"
+      :items-by-label="itemsByLabel"
+    />
   </v-container>
 </template>
 
@@ -388,6 +400,7 @@ import MultiPurposeLabelSection from "~/components/Domain/ShoppingList/MultiPurp
 import ShoppingListAddItemForm from "~/components/Domain/ShoppingList/ShoppingListAddItemForm.vue";
 import ShoppingListQuickAdd from "~/components/Domain/ShoppingList/ShoppingListQuickAdd.vue";
 import ShoppingListItem from "~/components/Domain/ShoppingList/ShoppingListItem.vue";
+import ShoppingListPrintView from "~/components/Domain/ShoppingList/ShoppingListPrintView.vue";
 import { useShoppingListPage } from "~/composables/shopping-list-page/use-shopping-list-page";
 import { useLabelStore, useUnitStore, useFoodStore } from "~/composables/store";
 import { alert } from "~/composables/use-toast";
@@ -409,6 +422,10 @@ const id = route.params.id as string;
 
 const editingItem = ref<string | undefined>(undefined);
 const shoppingListPage = useShoppingListPage(id);
+
+function printShoppingList() {
+  window.print();
+}
 const { store: allLabels } = useLabelStore();
 const { store: allUnits } = useUnitStore();
 const { store: allFoods } = useFoodStore();
