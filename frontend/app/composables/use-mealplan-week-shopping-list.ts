@@ -21,15 +21,19 @@ export function useMealplanWeekShoppingList() {
 
   const shoppingLists = ref<ShoppingListSummary[]>([]);
   const loading = ref(false);
+  const loadFailed = ref(false);
   const syncingWeekKey = ref<string | null>(null);
 
   async function refreshShoppingLists() {
     loading.value = true;
     try {
-      const { data } = await api.shopping.lists.getAll(1, -1);
-      if (data?.items) {
-        shoppingLists.value = data.items as ShoppingListSummary[];
+      const { data, error } = await api.shopping.lists.getAll(1, -1);
+      if (error || !data?.items) {
+        loadFailed.value = true;
+        return;
       }
+      loadFailed.value = false;
+      shoppingLists.value = data.items as ShoppingListSummary[];
     }
     finally {
       loading.value = false;
@@ -41,7 +45,7 @@ export function useMealplanWeekShoppingList() {
   }
 
   async function createWeekShoppingList(week: TableWeekGroup): Promise<ShoppingListSummary | null> {
-    if (syncingWeekKey.value) {
+    if (loading.value || syncingWeekKey.value) {
       return null;
     }
 
@@ -95,7 +99,7 @@ export function useMealplanWeekShoppingList() {
     week: TableWeekGroup,
     linkedList: ShoppingListSummary,
   ): Promise<boolean> {
-    if (syncingWeekKey.value) {
+    if (loading.value || syncingWeekKey.value) {
       return false;
     }
 
@@ -104,6 +108,7 @@ export function useMealplanWeekShoppingList() {
       const { data: fullList, error: fetchError } = await api.shopping.lists.getOne(linkedList.id);
       if (fetchError || !fullList) {
         alert.error(i18n.t("events.something-went-wrong"));
+        await refreshShoppingLists();
         return false;
       }
 
@@ -117,10 +122,23 @@ export function useMealplanWeekShoppingList() {
       }
 
       // Check for any leftover list-level recipe references (e.g. recipes whose ingredients were all on-hand)
-      const { data: postDeleteList } = await api.shopping.lists.getOne(linkedList.id);
-      const remainingRefs = postDeleteList?.recipeReferences ?? [];
+      const { data: postDeleteList, error: postDeleteError } = await api.shopping.lists.getOne(linkedList.id);
+      if (postDeleteError || !postDeleteList) {
+        alert.error(i18n.t("events.something-went-wrong"));
+        return false;
+      }
+
+      const remainingRefs = postDeleteList.recipeReferences ?? [];
       for (const ref of remainingRefs) {
-        await api.shopping.lists.removeRecipe(linkedList.id, ref.recipeId, ref.recipeQuantity || 1);
+        const { error: removeError } = await api.shopping.lists.removeRecipe(
+          linkedList.id,
+          ref.recipeId,
+          ref.recipeQuantity || 1,
+        );
+        if (removeError) {
+          alert.error(i18n.t("events.something-went-wrong"));
+          return false;
+        }
       }
 
       const recipes = consolidateWeekRecipes(week.allMeals);
@@ -132,6 +150,7 @@ export function useMealplanWeekShoppingList() {
         }
       }
 
+      await refreshShoppingLists();
       alert.success(i18n.t("recipe.successfully-added-to-list"), null, {
         action: {
           message: i18n.t("general.view"),
@@ -148,6 +167,7 @@ export function useMealplanWeekShoppingList() {
   return {
     shoppingLists,
     loading,
+    loadFailed,
     syncingWeekKey,
     refreshShoppingLists,
     getLinkedList,

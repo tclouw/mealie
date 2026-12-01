@@ -16,18 +16,22 @@ const {
   mockCreateWeekShoppingList,
   mockUpdateWeekShoppingList,
   mockLinkedLists,
+  mockLoadingLists,
   mockSetRandom,
+  mockApiUpdateOne,
 } = vi.hoisted(() => ({
   mockRefreshShoppingLists: vi.fn(),
   mockCreateWeekShoppingList: vi.fn(),
   mockUpdateWeekShoppingList: vi.fn(),
   mockLinkedLists: { current: [] as ShoppingListSummary[] },
+  mockLoadingLists: { current: false },
   mockSetRandom: vi.fn(),
+  mockApiUpdateOne: vi.fn(),
 }));
 
 vi.mock("~/composables/api", () => ({
   useUserApi: () => ({
-    mealplans: { setRandom: mockSetRandom },
+    mealplans: { setRandom: mockSetRandom, updateOne: mockApiUpdateOne },
     shopping: { lists: { getAll: vi.fn().mockResolvedValue({ data: { items: [] } }) } },
   }),
 }));
@@ -41,7 +45,7 @@ vi.mock("~/composables/use-mealie-auth", () => ({
 vi.mock("~/composables/use-mealplan-week-shopping-list", () => ({
   useMealplanWeekShoppingList: () => ({
     shoppingLists: ref(mockLinkedLists.current),
-    loading: ref(false),
+    loading: ref(mockLoadingLists.current),
     syncingWeekKey: ref(null),
     refreshShoppingLists: mockRefreshShoppingLists,
     getLinkedList: (week: { weekStartIso: string; weekEndIso: string }) =>
@@ -67,7 +71,7 @@ const stubs = {
     props: ["modelValue", "entry", "date", "defaultEntryType", "defaultEntryMode"],
     template: `<div data-test="entry-dialog" :data-open="String(modelValue)" :data-type="defaultEntryType" :data-mode="defaultEntryMode" />`,
   },
-  "RecipeDialogAddToShoppingList": { template: "<div />" },
+  "RecipeDialogAddToShoppingList": { template: "<div data-test='day-shopping-list-dialog' />" },
   "BaseDialog": {
     props: ["modelValue", "title"],
     emits: ["update:modelValue", "submit"],
@@ -285,5 +289,83 @@ describe("MealPlanTableView", () => {
     ]);
     expect(withWhole.find("[data-test='week-unassigned-strip']").exists()).toBe(true);
     expect(withWhole.get("[data-test='week-unassigned-strip']").text()).toContain("Batch Soup");
+  });
+
+  test("always mounts RecipeDialogAddToShoppingList so Add Day to List can open on first click, and disables Create while lists are loading", () => {
+    mockLoadingLists.current = true;
+    const recipe = makeRecipeSummary({ id: "r1", name: "Butter Chicken" });
+    const wStart = new Date(2026, 10, 30);
+    const wEnd = new Date(2026, 11, 6);
+
+    const wrapper = mountTable([
+      { date: wStart, endDate: wEnd, meals: [] },
+      { date: wStart, meals: [makePlanEntry({ id: 2, date: "2026-11-30", entryType: "dinner", recipeId: "r1", recipe })] },
+    ]);
+
+    expect(wrapper.find("[data-test='day-shopping-list-dialog']").exists()).toBe(true);
+    expect(wrapper.get("[data-test='create-shopping-list']").attributes("disabled")).toBeDefined();
+    mockLoadingLists.current = false;
+  });
+
+  test("rejects bare pin input for day notes and supports editing existing day notes on mobile", async () => {
+    const actions = createActions();
+    const wStart = new Date(2026, 10, 30);
+    const wEnd = new Date(2026, 11, 6);
+
+    const mobileWrapper = mount(MealPlanTableView, {
+      props: {
+        mealplans: [
+          { date: wStart, endDate: wEnd, meals: [] },
+          {
+            date: wStart,
+            meals: [
+              makePlanEntry({ id: 1, date: "2026-11-30", entryType: "snack", title: `${DAY_NOTE_PREFIX}Swem @ CW`, recipeId: null }),
+            ],
+          },
+        ],
+        actions,
+        firstDayOfWeek: 1,
+      },
+      global: {
+        mocks: {
+          $vuetify: { display: { smAndUp: false } },
+          $globals: {
+            icons: {
+              cartCheck: "cart",
+              refresh: "refresh",
+              externalLink: "ext",
+              createAlt: "plus",
+              edit: "edit",
+              delete: "del",
+              close: "close",
+              dotsVertical: "dots",
+              potSteam: "pot",
+              bowlMixOutline: "bowl",
+              diceMultiple: "dice",
+              arrowUpDown: "drag",
+              check: "check",
+            },
+          },
+        },
+        stubs,
+      },
+    });
+
+    // Bare pin rejected
+    await mobileWrapper.get("[data-test='add-day-note-2026-11-30']").trigger("click");
+    const dayInput = mobileWrapper.get("[data-test='day-note-input-2026-11-30']");
+    await dayInput.setValue("📌   ");
+    await dayInput.trigger("keyup.enter");
+    expect(actions.createOne).not.toHaveBeenCalled();
+
+    // Existing day note editable on mobile
+    await mobileWrapper.get("[data-test='edit-day-note-1']").trigger("click");
+    const editInput = mobileWrapper.get("[data-test='edit-day-note-input-1']");
+    await editInput.setValue("Ry Pringle toe");
+    await editInput.trigger("keyup.enter");
+    expect(actions.updateOne).toHaveBeenCalledWith(expect.objectContaining({
+      id: 1,
+      title: `${DAY_NOTE_PREFIX}Ry Pringle toe`,
+    }));
   });
 });

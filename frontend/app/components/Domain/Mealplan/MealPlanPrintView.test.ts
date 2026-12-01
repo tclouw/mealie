@@ -72,4 +72,41 @@ describe("MealPlanPrintView", () => {
     expect(firstRowCells[3]!.text()).toContain("Piesangbrood");
     expect(firstRowCells[3]!.text()).toContain("Extra ripe");
   });
+
+  test("does not duplicate text for title-less notes, skips table for 0-day orphaned week, and chunks >7 days per page", () => {
+    const days10: MealsByDate[] = Array.from({ length: 10 }, (_, i) => ({
+      date: new Date(2026, 11, 1 + i),
+      meals: i === 0
+        ? [makePlanEntry({ id: 1, date: "2026-12-01", entryType: "snack", title: "", text: "Only body text", recipeId: null })]
+        : [],
+    }));
+
+    const wrapper10 = mount(MealPlanPrintView, {
+      props: { mealplans: days10, firstDayOfWeek: 1 },
+    });
+
+    const pages = wrapper10.findAll(".mealplan-print-week");
+    expect(pages).toHaveLength(2);
+    expect(pages[0]!.findAll("tbody tr")).toHaveLength(7);
+    expect(pages[1]!.findAll("tbody tr")).toHaveLength(3);
+
+    const notesCellText = pages[0]!.findAll("tbody tr")[0]!.findAll("td")[3]!.text();
+    expect(notesCellText.match(/Only body text/g)).toHaveLength(1);
+
+    // Orphaned week entry with 0 days renders strip only (no empty table)
+    const orphanedWrapper = mount(MealPlanPrintView, {
+      props: {
+        mealplans: [
+          {
+            date: new Date(2026, 10, 29),
+            endDate: new Date(2026, 11, 5),
+            meals: [makePlanEntry({ id: 77, date: "2026-11-29", endDate: "2026-12-05", title: "Orphan Soup", recipeId: null })],
+          },
+        ],
+        firstDayOfWeek: 1,
+      },
+    });
+    expect(orphanedWrapper.find(".print-week-strip").text()).toContain("Orphan Soup");
+    expect(orphanedWrapper.find("table").exists()).toBe(false);
+  });
 });

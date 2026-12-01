@@ -1,6 +1,6 @@
 <template>
-  <v-container>
-    <div class="d-print-none">
+  <div>
+    <v-container :class="{ 'd-print-none': isTableView }">
       <RecipeDialogAddToShoppingList
         v-if="shoppingLists"
         v-model="shoppingListDialog"
@@ -199,13 +199,13 @@
       </div>
 
       <v-row />
-    </div>
+    </v-container>
     <MealPlanPrintView
       v-if="isTableView"
       :mealplans="plans"
       :first-day-of-week="firstDayOfWeek"
     />
-  </v-container>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -280,7 +280,10 @@ const activeView = computed<MealPlanPageView>(() => {
   if (route.path.startsWith("/household/mealplan/planner/view")) {
     return "cards";
   }
-  return "table";
+  if (route.path.startsWith("/household/mealplan/planner/table")) {
+    return "table";
+  }
+  return mealPlanPreferences.value.defaultView ?? "table";
 });
 
 const isTableView = computed(() => activeView.value === "table");
@@ -293,20 +296,6 @@ function switchView(view: MealPlanPageView) {
 function printMealPlan() {
   window.print();
 }
-
-// Redirect /planner to the user's remembered view (defaulting to /table)
-watch(
-  () => route.path,
-  (path) => {
-    if (path === "/household/mealplan/planner" || path === "/household/mealplan/planner/") {
-      router.replace({
-        name: resolvePreferredTab(),
-        query: route.query,
-      });
-    }
-  },
-  { immediate: true },
-);
 
 function safeParseISO(date: string, fallback: Date | undefined = undefined) {
   try {
@@ -387,19 +376,33 @@ watch(visibleRange, ({ start, end }) => {
   }
 });
 
-// Update query parameters when date range changes
-watch(visibleRange, (newRange) => {
-  // Keep current route name and params, just update the query
-  router.replace({
-    name: route.name === "household-mealplan-planner" || !route.name ? resolvePreferredTab() : route.name,
-    params: route.params,
-    query: {
-      ...route.query,
-      start: format(newRange.start, "yyyy-MM-dd"),
-      end: format(newRange.end, "yyyy-MM-dd"),
-    },
-  });
-}, { immediate: true });
+// Redirect bare /planner to remembered view and keep start/end query parameters in sync
+watch(
+  [() => route.path, visibleRange],
+  ([path, newRange]) => {
+    const isBarePlanner = path === "/household/mealplan/planner" || path === "/household/mealplan/planner/";
+    const targetName = isBarePlanner || !route.name || route.name === "household-mealplan-planner"
+      ? resolvePreferredTab()
+      : route.name;
+    const start = format(newRange.start, "yyyy-MM-dd");
+    const end = format(newRange.end, "yyyy-MM-dd");
+
+    if (!isBarePlanner && route.query.start === start && route.query.end === end) {
+      return;
+    }
+
+    router.replace({
+      name: targetName,
+      params: route.params,
+      query: {
+        ...route.query,
+        start,
+        end,
+      },
+    });
+  },
+  { immediate: true },
+);
 
 const { mealplans, actions } = useMealplans(visibleRange);
 

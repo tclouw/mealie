@@ -1,25 +1,26 @@
 <template>
   <div class="mealplan-print-container">
     <section
-      v-for="week in weekGroups"
-      :key="week.key"
+      v-for="page in printPages"
+      :key="page.key"
       class="mealplan-print-week"
+      :class="{ 'mealplan-print-week--compact': page.days.length === 0 }"
     >
       <div class="print-header">
         <h1 class="print-title">
           Meal Plan
         </h1>
         <span class="print-meta">
-          {{ formatWeekHeaderRange(week.startDate, week.endDate) }}
+          {{ formatWeekHeaderRange(page.startDate, page.endDate) }}
         </span>
       </div>
 
-      <div v-if="week.weekEntry?.meals.length" class="print-week-strip">
+      <div v-if="page.weekEntry?.meals.length" class="print-week-strip">
         <span class="print-week-strip-label">This week:</span>
-        <span>{{ week.weekEntry.meals.map(formatEntryLabel).join(" · ") }}</span>
+        <span>{{ page.weekEntry.meals.map(formatEntryLabel).join(" · ") }}</span>
       </div>
 
-      <table class="print-table">
+      <table v-if="page.days.length" class="print-table">
         <thead>
           <tr>
             <th class="col-day">
@@ -38,10 +39,10 @@
         </thead>
         <tbody>
           <tr
-            v-for="day in week.days"
+            v-for="day in page.days"
             :key="day.date.toISOString()"
             class="print-day-row"
-            :style="{ height: rowHeightPercent(week.days.length) }"
+            :style="{ height: rowHeightPercent(page.days.length) }"
           >
             <td class="col-day">
               <div class="print-day-name">
@@ -67,7 +68,7 @@
                 <div class="print-entry-title">
                   {{ formatEntryLabel(entry) }}
                 </div>
-                <div v-if="!entry.recipe && entry.text" class="print-entry-text">
+                <div v-if="!entry.recipe && entry.text && entry.title" class="print-entry-text">
                   {{ entry.text }}
                 </div>
               </div>
@@ -81,7 +82,7 @@
                 <div class="print-entry-title">
                   {{ formatEntryLabel(entry) }}
                 </div>
-                <div v-if="!entry.recipe && entry.text" class="print-entry-text">
+                <div v-if="!entry.recipe && entry.text && entry.title" class="print-entry-text">
                   {{ entry.text }}
                 </div>
               </div>
@@ -95,7 +96,7 @@
                 <div class="print-entry-title">
                   {{ formatEntryLabel(entry) }}
                 </div>
-                <div v-if="!entry.recipe && entry.text" class="print-entry-text">
+                <div v-if="!entry.recipe && entry.text && entry.title" class="print-entry-text">
                   {{ entry.text }}
                 </div>
               </div>
@@ -109,6 +110,7 @@
 
 <script setup lang="ts">
 import {
+  chunkArray,
   classifyDayMeals,
   formatWeekShoppingListName,
   groupPlansIntoWeeks,
@@ -123,6 +125,16 @@ interface Props {
   firstDayOfWeek: number;
 }
 
+interface PrintPage {
+  key: string;
+  startDate: Date;
+  endDate: Date;
+  weekEntry: MealsByDate | null;
+  days: MealsByDate[];
+}
+
+const MAX_DAYS_PER_PAGE = 7;
+
 const props = defineProps<Props>();
 const i18n = useI18n();
 
@@ -130,7 +142,38 @@ const activeLocale = computed(() =>
   typeof i18n.locale === "string" ? i18n.locale : i18n.locale?.value,
 );
 
-const weekGroups = computed(() => groupPlansIntoWeeks(props.mealplans, props.firstDayOfWeek));
+const printPages = computed<PrintPage[]>(() => {
+  const weeks = groupPlansIntoWeeks(props.mealplans, props.firstDayOfWeek);
+  const pages: PrintPage[] = [];
+
+  for (const week of weeks) {
+    if (week.days.length <= MAX_DAYS_PER_PAGE) {
+      if (week.days.length > 0 || week.weekEntry?.meals.length) {
+        pages.push({
+          key: week.key,
+          startDate: week.startDate,
+          endDate: week.endDate,
+          weekEntry: week.weekEntry,
+          days: week.days,
+        });
+      }
+      continue;
+    }
+
+    const dayChunks = chunkArray(week.days, MAX_DAYS_PER_PAGE);
+    dayChunks.forEach((chunk, index) => {
+      pages.push({
+        key: `${week.key}_p${index}`,
+        startDate: chunk[0]!.date,
+        endDate: chunk[chunk.length - 1]!.date,
+        weekEntry: index === 0 ? week.weekEntry : null,
+        days: chunk,
+      });
+    });
+  }
+
+  return pages;
+});
 
 function getCells(day: MealsByDate): DayCellMeals {
   return classifyDayMeals(day.meals);
@@ -171,12 +214,12 @@ function rowHeightPercent(dayCount: number): string {
 </script>
 
 <style>
-@media print {
-  @page {
-    size: A4 portrait;
-    margin: 12mm;
-  }
+@page mealplan-a4 {
+  size: A4 portrait;
+  margin: 12mm;
+}
 
+@media print {
   body,
   html {
     margin: 0 !important;
@@ -222,11 +265,18 @@ function rowHeightPercent(dayCount: number): string {
 }
 
 .mealplan-print-week {
+  page: mealplan-a4;
   display: flex;
   flex-direction: column;
-  height: 268mm;
+  height: 266mm;
   box-sizing: border-box;
   break-after: page;
+}
+
+.mealplan-print-week--compact {
+  height: auto;
+  break-after: auto;
+  margin-bottom: 12px;
 }
 
 .mealplan-print-week:last-child {

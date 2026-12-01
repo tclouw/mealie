@@ -50,14 +50,19 @@ describe("day note prefix helpers", () => {
     expect(isDayNote(meal(2, { recipeId: "r1", recipe: null, title: `${DAY_NOTE_PREFIX}Pinned Dish` }))).toBe(false);
   });
 
-  test("formats day-note titles with trimmed whitespace and no double prefix", () => {
+  test("formats day-note titles with trimmed whitespace and strips repeated or bare pin prefixes", () => {
     expect(formatDayNoteTitle("  Swem @ CW  ")).toBe(`${DAY_NOTE_PREFIX}Swem @ CW`);
     expect(formatDayNoteTitle(`${DAY_NOTE_PREFIX}Already prefixed`)).toBe(`${DAY_NOTE_PREFIX}Already prefixed`);
     expect(formatDayNoteTitle(`  ${DAY_NOTE_PREFIX}  Nested spaces  `)).toBe(`${DAY_NOTE_PREFIX}Nested spaces`);
+    expect(formatDayNoteTitle("📌 📌 Double pin")).toBe(`${DAY_NOTE_PREFIX}Double pin`);
+    expect(formatDayNoteTitle("📌")).toBe("");
+    expect(formatDayNoteTitle("📌   📌  ")).toBe("");
   });
 
-  test("strips day-note prefix cleanly", () => {
+  test("strips single and repeated day-note prefixes cleanly", () => {
     expect(stripDayNotePrefix(`${DAY_NOTE_PREFIX}Swem @ CW`)).toBe("Swem @ CW");
+    expect(stripDayNotePrefix("📌 📌 Double pin")).toBe("Double pin");
+    expect(stripDayNotePrefix("📌")).toBe("");
     expect(stripDayNotePrefix("No prefix")).toBe("No prefix");
   });
 });
@@ -165,21 +170,33 @@ describe("cross-column drag helpers", () => {
     expect(canDropEntryInColumn(noteEntry, "dayNote")).toBe(true);
   });
 
-  test("builds update payload adding prefix when moving a note into dayNote", () => {
-    const note = meal(1, {
+  test("builds update payload adding prefix and clearing hidden text when moving a note into dayNote", () => {
+    const noteWithBody = meal(1, {
       date: "2026-12-01",
       entryType: "lunch",
       title: "Swem @ CW",
-      text: "",
+      text: "Bring goggles",
       recipeId: null,
     });
 
-    const payload = buildCrossColumnUpdatePayload(note, new Date(2026, 11, 3), "dayNote");
+    const payload = buildCrossColumnUpdatePayload(noteWithBody, new Date(2026, 11, 3), "dayNote");
 
     expect(payload.date).toBe("2026-12-03");
     expect(payload.endDate).toBeNull();
     expect(payload.entryType).toBe("snack");
-    expect(payload.title).toBe(`${DAY_NOTE_PREFIX}Swem @ CW`);
+    expect(payload.title).toBe(`${DAY_NOTE_PREFIX}Swem @ CW — Bring goggles`);
+    expect(payload.text).toBe("");
+
+    const textOnlyNote = meal(2, {
+      date: "2026-12-01",
+      entryType: "snack",
+      title: "",
+      text: "Ry Pringle toe",
+      recipeId: null,
+    });
+    const promoted = buildCrossColumnUpdatePayload(textOnlyNote, new Date(2026, 11, 3), "dayNote");
+    expect(promoted.title).toBe(`${DAY_NOTE_PREFIX}Ry Pringle toe`);
+    expect(promoted.text).toBe("");
   });
 
   test("builds update payload stripping prefix when moving a day note out to notes or dinner", () => {
@@ -238,11 +255,13 @@ describe("shopping list helpers", () => {
     ]);
   });
 
-  test("formats week shopping list name in same year and across years", () => {
+  test("formats week shopping list name in same year, across years, and omits Week of for non-7-day ranges", () => {
     expect(formatWeekShoppingListName(new Date(2026, 11, 1), new Date(2026, 11, 7), "en-US"))
       .toBe("Week of Dec 1 – Dec 7, 2026");
     expect(formatWeekShoppingListName(new Date(2026, 11, 28), new Date(2027, 0, 3), "en-US"))
       .toBe("Week of Dec 28, 2026 – Jan 3, 2027");
+    expect(formatWeekShoppingListName(new Date(2026, 11, 2), new Date(2026, 11, 4), "en-US"))
+      .toBe("Dec 2 – Dec 4, 2026");
   });
 
   test("finds linked shopping list by extras even after user renames the list", () => {

@@ -233,4 +233,64 @@ describe("useMealplanWeekShoppingList", () => {
     expect(syncingWeekKey.value).toBeNull();
     expect(mockAlert.error).toHaveBeenCalledTimes(1);
   });
+
+  test("blocks createWeekShoppingList while initial refreshShoppingLists is still loading", async () => {
+    let resolveLoad!: (value: unknown) => void;
+    mockApi.shopping.lists.getAll.mockReturnValue(new Promise(r => (resolveLoad = r)));
+
+    const { refreshShoppingLists, createWeekShoppingList, loading } = useMealplanWeekShoppingList();
+    const loadPromise = refreshShoppingLists();
+    expect(loading.value).toBe(true);
+
+    const created = await createWeekShoppingList(makeWeek());
+    expect(created).toBeNull();
+    expect(mockApi.shopping.lists.createOne).not.toHaveBeenCalled();
+
+    resolveLoad({ data: { items: [] }, error: null });
+    await loadPromise;
+    expect(loading.value).toBe(false);
+  });
+
+  test("refreshes shoppingLists to evict a linked list that was deleted elsewhere (getOne failure)", async () => {
+    const linked = makeShoppingList({
+      id: "list-deleted",
+      extras: { [WEEK_START_EXTRA_KEY]: "2026-12-01", [WEEK_END_EXTRA_KEY]: "2026-12-07" },
+    });
+    mockApi.shopping.lists.getAll
+      .mockResolvedValueOnce({ data: { items: [linked] }, error: null })
+      .mockResolvedValueOnce({ data: { items: [] }, error: null });
+    mockApi.shopping.lists.getOne.mockResolvedValue({ data: null, error: new Error("404") });
+
+    const { refreshShoppingLists, getLinkedList, updateWeekShoppingList } = useMealplanWeekShoppingList();
+    await refreshShoppingLists();
+    expect(getLinkedList(makeWeek())).toEqual(linked);
+
+    const ok = await updateWeekShoppingList(makeWeek(), linked);
+    expect(ok).toBe(false);
+    expect(mockAlert.error).toHaveBeenCalledTimes(1);
+    expect(getLinkedList(makeWeek())).toBeNull();
+  });
+
+  test("aborts update with error if post-delete getOne or removeRecipe fails before addRecipes", async () => {
+    const linked = makeShoppingList({ id: "list-1" });
+    mockApi.shopping.lists.getOne
+      .mockResolvedValueOnce({ data: makeShoppingList({ ...linked, listItems: [] }), error: null })
+      .mockResolvedValueOnce({
+        data: makeShoppingList({
+          ...linked,
+          recipeReferences: [
+            { id: "ref-1", shoppingListId: "list-1", recipeId: "r-old", recipeQuantity: 1, recipe: makeRecipeSummary({ id: "r-old" }) },
+          ],
+        }),
+        error: null,
+      });
+    mockApi.shopping.lists.removeRecipe.mockResolvedValue({ data: null, error: new Error("remove failed") });
+
+    const { updateWeekShoppingList } = useMealplanWeekShoppingList();
+    const ok = await updateWeekShoppingList(makeWeek(), linked);
+
+    expect(ok).toBe(false);
+    expect(mockApi.shopping.lists.addRecipes).not.toHaveBeenCalled();
+    expect(mockAlert.error).toHaveBeenCalledTimes(1);
+  });
 });

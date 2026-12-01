@@ -1,4 +1,4 @@
-import { format } from "date-fns";
+import { differenceInCalendarDays, format } from "date-fns";
 import { getWeekRange } from "./use-group-mealplan";
 import type { MealsByDate } from "./use-group-mealplan";
 import type {
@@ -39,20 +39,20 @@ export function isDayNote(entry: Pick<PlanEntryOut, "recipeId" | "recipe" | "tit
   return typeof entry.title === "string" && entry.title.startsWith(DAY_NOTE_PREFIX);
 }
 
+const LEADING_PIN_RE = /^(?:📌\s*)+/;
+
 export function stripDayNotePrefix(title: string): string {
   if (!title) {
     return "";
   }
-  return title.startsWith(DAY_NOTE_PREFIX)
-    ? title.slice(DAY_NOTE_PREFIX.length).trim()
-    : title;
+  return title.trim().replace(LEADING_PIN_RE, "").trim();
 }
 
 export function formatDayNoteTitle(text: string): string {
-  const trimmed = text.trim();
-  const stripped = trimmed.startsWith(DAY_NOTE_PREFIX)
-    ? trimmed.slice(DAY_NOTE_PREFIX.length).trim()
-    : trimmed;
+  const stripped = stripDayNotePrefix(text);
+  if (!stripped) {
+    return "";
+  }
   return `${DAY_NOTE_PREFIX}${stripped}`;
 }
 
@@ -177,10 +177,17 @@ export function buildCrossColumnUpdatePayload(
   const isRecipe = Boolean(entry.recipeId || entry.recipe);
   const entryType = targetEntryTypeForColumn(targetColumn);
   let title = entry.title ?? "";
+  let text = entry.text ?? "";
 
   if (!isRecipe) {
     if (targetColumn === "dayNote") {
-      title = formatDayNoteTitle(title || entry.text || "");
+      const cleanTitle = stripDayNotePrefix(title);
+      const cleanText = text.trim();
+      const combined = cleanTitle && cleanText
+        ? `${cleanTitle} — ${cleanText}`
+        : (cleanTitle || cleanText);
+      title = formatDayNoteTitle(combined);
+      text = "";
     }
     else if (isDayNote(entry)) {
       title = stripDayNotePrefix(title);
@@ -195,7 +202,7 @@ export function buildCrossColumnUpdatePayload(
     endDate: null,
     entryType,
     title: isRecipe ? "" : title,
-    text: isRecipe ? "" : (entry.text ?? ""),
+    text: isRecipe ? "" : text,
     recipeId: isRecipe ? (entry.recipeId ?? entry.recipe?.id ?? null) : null,
     recipeScale: isRecipe ? (entry.recipeScale ?? 1) : 1,
   };
@@ -232,7 +239,8 @@ export function formatWeekShoppingListName(start: Date, end: Date, locale?: stri
     year: "numeric",
   }).format(end);
 
-  return `Week of ${startStr} – ${endStr}`;
+  const rangeStr = `${startStr} – ${endStr}`;
+  return differenceInCalendarDays(end, start) === 6 ? `Week of ${rangeStr}` : rangeStr;
 }
 
 export function findLinkedShoppingList(

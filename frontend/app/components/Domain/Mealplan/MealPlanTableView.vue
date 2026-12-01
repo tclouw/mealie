@@ -11,7 +11,6 @@
     />
 
     <RecipeDialogAddToShoppingList
-      v-if="dayShoppingLists"
       v-model="dayShoppingListDialog"
       :recipes="activeDayRecipes"
       :shopping-lists="dayShoppingLists"
@@ -60,6 +59,7 @@
               size="small"
               variant="tonal"
               color="primary"
+              :disabled="listsLoading"
               :loading="syncingWeekKey === week.key"
               :prepend-icon="$globals.icons.refresh"
               @click="openUpdateConfirm(week, getLinkedList(week)!)"
@@ -69,7 +69,7 @@
           </template>
           <template v-else>
             <v-tooltip
-              :disabled="weekHasRecipes(week)"
+              :disabled="weekHasRecipes(week) || listsLoading"
               location="top"
             >
               <template #activator="{ props: tooltipProps }">
@@ -79,8 +79,8 @@
                     size="small"
                     variant="tonal"
                     color="primary"
-                    :disabled="!weekHasRecipes(week)"
-                    :loading="syncingWeekKey === week.key"
+                    :disabled="!weekHasRecipes(week) || listsLoading"
+                    :loading="listsLoading || syncingWeekKey === week.key"
                     :prepend-icon="$globals.icons.cartCheck"
                     @click="createWeekShoppingList(week)"
                   >
@@ -152,7 +152,7 @@
       </v-card>
 
       <!-- Desktop / Tablet 4-Column Weekly Table -->
-      <div v-if="$vuetify.display.smAndUp" class="table-wrapper">
+      <div v-if="week.days.length && $vuetify.display.smAndUp" class="table-wrapper">
         <table class="mealplan-table">
           <thead>
             <tr>
@@ -218,14 +218,6 @@
                         <v-list-item-title>{{ $t("general.new") }}</v-list-item-title>
                       </v-list-item>
                       <v-divider />
-                      <v-list-item @click="addRandomMeal(day.date, 'lunch')">
-                        <template #prepend>
-                          <v-icon size="small">
-                            {{ $globals.icons.diceMultiple }}
-                          </v-icon>
-                        </template>
-                        <v-list-item-title>Random {{ $t("meal-plan.lunch") }}</v-list-item-title>
-                      </v-list-item>
                       <v-list-item @click="addRandomMeal(day.date, 'dinner')">
                         <template #prepend>
                           <v-icon size="small">
@@ -242,6 +234,27 @@
                         </template>
                         <v-list-item-title>{{ $t("meal-plan.random-side") }}</v-list-item-title>
                       </v-list-item>
+                      <v-menu location="end" submenu>
+                        <template #activator="{ props: subProps }">
+                          <v-list-item v-bind="subProps">
+                            <template #prepend>
+                              <v-icon size="small">
+                                {{ $globals.icons.diceMultiple }}
+                              </v-icon>
+                            </template>
+                            <v-list-item-title>{{ $t("meal-plan.random-meal") }}</v-list-item-title>
+                          </v-list-item>
+                        </template>
+                        <v-list density="compact">
+                          <v-list-item
+                            v-for="opt in randomMealOptions"
+                            :key="opt.type"
+                            @click="addRandomMeal(day.date, opt.type)"
+                          >
+                            <v-list-item-title>{{ opt.label }}</v-list-item-title>
+                          </v-list-item>
+                        </v-list>
+                      </v-menu>
                     </v-list>
                   </v-menu>
                 </div>
@@ -252,6 +265,8 @@
                   tag="div"
                   class="day-notes-list mt-1"
                   :group="{ name: 'mealplan-entries', put: canPutInDayNotes }"
+                  filter="input, button, a"
+                  :prevent-on-filter="false"
                   :delay="200"
                   :delay-on-touch-only="true"
                   :data-date="dayIso(day.date)"
@@ -268,15 +283,17 @@
                     <input
                       v-if="editingDayNoteId === note.id"
                       v-model="editingDayNoteText"
+                      v-focus
+                      :data-test="`edit-day-note-input-${note.id}`"
                       class="inline-note-input"
                       type="text"
-                      autofocus
                       @keyup.enter="saveEditedDayNote(note)"
                       @keyup.esc="cancelEditDayNote"
                       @blur="saveEditedDayNote(note)"
                     >
                     <span
                       v-else
+                      :data-test="`edit-day-note-${note.id}`"
                       class="day-note-text text-caption"
                       title="Click to edit"
                       @click="startEditDayNote(note)"
@@ -302,11 +319,11 @@
                   <input
                     v-if="addingDayNoteDate === dayIso(day.date)"
                     v-model="newDayNoteText"
+                    v-focus
                     :data-test="`day-note-input-${dayIso(day.date)}`"
                     class="inline-note-input"
                     type="text"
                     placeholder="e.g. Swem @ CW"
-                    autofocus
                     @keyup.enter="submitNewDayNote(dayIso(day.date))"
                     @keyup.esc="cancelNewDayNote"
                     @blur="submitNewDayNote(dayIso(day.date))"
@@ -335,6 +352,8 @@
                     tag="div"
                     class="cell-entries"
                     group="mealplan-entries"
+                    filter="input, button, a"
+                    :prevent-on-filter="false"
                     :delay="200"
                     :delay-on-touch-only="true"
                     :data-date="dayIso(day.date)"
@@ -413,11 +432,11 @@
                       <input
                         v-if="addingQuickNoteDate === dayIso(day.date)"
                         v-model="newQuickNoteText"
+                        v-focus
                         :data-test="`quick-note-input-${dayIso(day.date)}`"
                         class="inline-note-input flex-grow-1"
                         type="text"
                         placeholder="Quick note..."
-                        autofocus
                         @keyup.enter="submitQuickNote(dayIso(day.date))"
                         @keyup.esc="cancelQuickNote"
                         @blur="submitQuickNote(dayIso(day.date))"
@@ -452,7 +471,7 @@
       </div>
 
       <!-- Mobile Stacked Day Cards (< 600px) -->
-      <div v-else class="d-flex flex-column ga-3">
+      <div v-else-if="week.days.length" class="d-flex flex-column ga-3">
         <v-card
           v-for="day in week.days"
           :key="dayIso(day.date)"
@@ -460,7 +479,7 @@
           :class="{ 'is-today-mobile': isToday(day.date) }"
         >
           <div class="pa-3 pb-2 d-flex align-start justify-space-between">
-            <div>
+            <div class="flex-grow-1 me-2">
               <div class="text-subtitle-2 font-weight-bold" :class="{ 'text-primary': isToday(day.date) }">
                 {{ formatWeekday(day.date) }}, {{ formatShortDate(day.date) }}
               </div>
@@ -469,27 +488,46 @@
                 :key="note.id"
                 class="d-flex align-center ga-1 text-caption mt-1"
               >
-                <span>{{ stripDayNotePrefix(note.title) }}</span>
-                <button
-                  type="button"
-                  class="entry-action-btn"
-                  aria-label="Delete day note"
-                  @click="actions.deleteOne(note.id)"
+                <input
+                  v-if="editingDayNoteId === note.id"
+                  v-model="editingDayNoteText"
+                  v-focus
+                  :data-test="`edit-day-note-input-${note.id}`"
+                  class="inline-note-input"
+                  type="text"
+                  @keyup.enter="saveEditedDayNote(note)"
+                  @keyup.esc="cancelEditDayNote"
+                  @blur="saveEditedDayNote(note)"
                 >
-                  <v-icon size="14">
-                    {{ $globals.icons.close }}
-                  </v-icon>
-                </button>
+                <template v-else>
+                  <span
+                    :data-test="`edit-day-note-${note.id}`"
+                    class="day-note-text"
+                    @click="startEditDayNote(note)"
+                  >
+                    {{ stripDayNotePrefix(note.title) }}
+                  </span>
+                  <button
+                    type="button"
+                    class="entry-action-btn"
+                    aria-label="Delete day note"
+                    @click="actions.deleteOne(note.id)"
+                  >
+                    <v-icon size="14">
+                      {{ $globals.icons.close }}
+                    </v-icon>
+                  </button>
+                </template>
               </div>
               <div class="mt-1">
                 <input
                   v-if="addingDayNoteDate === dayIso(day.date)"
                   v-model="newDayNoteText"
+                  v-focus
                   :data-test="`day-note-input-${dayIso(day.date)}`"
                   class="inline-note-input"
                   type="text"
                   placeholder="e.g. Swem @ CW"
-                  autofocus
                   @keyup.enter="submitNewDayNote(dayIso(day.date))"
                   @keyup.esc="cancelNewDayNote"
                   @blur="submitNewDayNote(dayIso(day.date))"
@@ -521,12 +559,32 @@
                 >
                   <v-list-item-title>{{ $t("meal-plan.add-day-to-list") }}</v-list-item-title>
                 </v-list-item>
-                <v-list-item @click="addRandomMeal(day.date, 'lunch')">
-                  <v-list-item-title>Random {{ $t("meal-plan.lunch") }}</v-list-item-title>
+                <v-list-item @click="openCreateDialog(day.date, 'dinner', 'recipe')">
+                  <v-list-item-title>{{ $t("general.new") }}</v-list-item-title>
                 </v-list-item>
+                <v-divider />
                 <v-list-item @click="addRandomMeal(day.date, 'dinner')">
                   <v-list-item-title>{{ $t("meal-plan.random-dinner") }}</v-list-item-title>
                 </v-list-item>
+                <v-list-item @click="addRandomMeal(day.date, 'side')">
+                  <v-list-item-title>{{ $t("meal-plan.random-side") }}</v-list-item-title>
+                </v-list-item>
+                <v-menu location="end" submenu>
+                  <template #activator="{ props: subProps }">
+                    <v-list-item v-bind="subProps">
+                      <v-list-item-title>{{ $t("meal-plan.random-meal") }}</v-list-item-title>
+                    </v-list-item>
+                  </template>
+                  <v-list density="compact">
+                    <v-list-item
+                      v-for="opt in randomMealOptions"
+                      :key="opt.type"
+                      @click="addRandomMeal(day.date, opt.type)"
+                    >
+                      <v-list-item-title>{{ opt.label }}</v-list-item-title>
+                    </v-list-item>
+                  </v-list>
+                </v-menu>
               </v-list>
             </v-menu>
           </div>
@@ -602,6 +660,28 @@
                 </button>
               </div>
             </div>
+            <div v-if="col.key === 'notes'" class="mt-1">
+              <input
+                v-if="addingQuickNoteDate === dayIso(day.date)"
+                v-model="newQuickNoteText"
+                v-focus
+                :data-test="`quick-note-input-${dayIso(day.date)}`"
+                class="inline-note-input"
+                type="text"
+                placeholder="Quick note..."
+                @keyup.enter="submitQuickNote(dayIso(day.date))"
+                @keyup.esc="cancelQuickNote"
+                @blur="submitQuickNote(dayIso(day.date))"
+              >
+              <button
+                v-else
+                type="button"
+                class="cell-add-inline-btn text-caption"
+                @click="startQuickNote(dayIso(day.date))"
+              >
+                + Quick note
+              </button>
+            </div>
           </div>
         </v-card>
       </div>
@@ -632,8 +712,15 @@ import { getScaledRecipes } from "~/composables/use-group-mealplan";
 import type { MealsByDate, ScaledRecipe, useMealplans } from "~/composables/use-group-mealplan";
 import { useMealieAuth } from "~/composables/use-mealie-auth";
 import { useMealplanWeekShoppingList } from "~/composables/use-mealplan-week-shopping-list";
+import { alert } from "~/composables/use-toast";
 import type { ShoppingListSummary } from "~/lib/api/types/household";
 import type { PlanEntryOut, PlanEntryType } from "~/lib/api/types/meal-plan";
+
+const vFocus = {
+  mounted(el: HTMLElement) {
+    el.focus();
+  },
+};
 
 interface Props {
   mealplans: MealsByDate[];
@@ -647,6 +734,7 @@ const api = useUserApi();
 const i18n = useI18n();
 const auth = useMealieAuth();
 const {
+  loading: listsLoading,
   syncingWeekKey,
   refreshShoppingLists,
   getLinkedList,
@@ -671,17 +759,26 @@ const activeLocale = computed(() =>
   typeof i18n.locale === "string" ? i18n.locale : i18n.locale?.value,
 );
 
-const MEAL_COLUMNS: Array<{
+const MEAL_COLUMNS = computed<Array<{
   key: Exclude<TableColumn, "dayNote">;
   label: string;
   className: string;
   defaultEntryType: PlanEntryType;
   defaultEntryMode: "recipe" | "note";
-}> = [
+}>>(() => [
   { key: "lunch", label: i18n.t("meal-plan.lunch"), className: "col-lunch", defaultEntryType: "lunch", defaultEntryMode: "recipe" },
   { key: "dinner", label: i18n.t("meal-plan.dinner"), className: "col-dinner", defaultEntryType: "dinner", defaultEntryMode: "recipe" },
   { key: "notes", label: "Notes", className: "col-notes", defaultEntryType: "snack", defaultEntryMode: "note" },
-];
+]);
+
+const randomMealOptions = computed<Array<{ type: PlanEntryType; label: string }>>(() => [
+  { type: "breakfast", label: i18n.t("meal-plan.breakfast") },
+  { type: "lunch", label: i18n.t("meal-plan.lunch") },
+  { type: "side", label: i18n.t("meal-plan.side") },
+  { type: "snack", label: i18n.t("meal-plan.snack") },
+  { type: "drink", label: i18n.t("meal-plan.drink") },
+  { type: "dessert", label: i18n.t("meal-plan.dessert") },
+]);
 
 const weekGroups = computed(() => groupPlansIntoWeeks(props.mealplans, props.firstDayOfWeek));
 
@@ -814,16 +911,16 @@ async function submitNewDayNote(dateIso: string) {
   if (addingDayNoteDate.value !== dateIso) {
     return;
   }
-  const text = newDayNoteText.value.trim();
+  const formatted = formatDayNoteTitle(newDayNoteText.value);
   cancelNewDayNote();
-  if (!text) {
+  if (!formatted) {
     return;
   }
   await props.actions.createOne({
     date: dateIso,
     endDate: null,
     entryType: "snack",
-    title: formatDayNoteTitle(text),
+    title: formatted,
     text: "",
     recipeId: null,
     recipeScale: 1,
@@ -847,13 +944,12 @@ async function saveEditedDayNote(note: PlanEntryOut) {
   if (editingDayNoteId.value !== note.id) {
     return;
   }
-  const text = editingDayNoteText.value.trim();
+  const formatted = formatDayNoteTitle(editingDayNoteText.value);
   cancelEditDayNote();
-  if (!text) {
+  if (!formatted) {
     await props.actions.deleteOne(note.id);
     return;
   }
-  const formatted = formatDayNoteTitle(text);
   if (formatted === note.title) {
     return;
   }
@@ -927,6 +1023,10 @@ async function onDragEnd(evt: SortableEvent) {
     return;
   }
 
+  if (fromDate === toDate && fromCol === toCol && evt.oldIndex === evt.newIndex) {
+    return;
+  }
+
   const destList = cellLists[cellKey(toDate, toCol)] ?? [];
   const movedEntry = destList[evt.newIndex as number];
   if (!movedEntry) {
@@ -939,18 +1039,25 @@ async function onDragEnd(evt: SortableEvent) {
     return;
   }
 
-  if (fromCol !== toCol) {
-    const payload = buildCrossColumnUpdatePayload(movedEntry, parseISO(toDate), toCol);
-    await props.actions.updateOne(payload);
-    return;
-  }
-
   const affectedDates = fromDate === toDate ? [toDate] : [fromDate, toDate];
   const orderedDays = affectedDates.map(date => ({
     date,
     endDate: null,
     entryIds: collectDayEntryIds(date),
   }));
+
+  if (fromCol !== toCol) {
+    const payload = buildCrossColumnUpdatePayload(movedEntry, parseISO(toDate), toCol);
+    const { error } = await api.mealplans.updateOne(payload.id, payload);
+    if (error) {
+      syncCellLists();
+      alert.error(i18n.t("events.something-went-wrong"));
+      return;
+    }
+    await props.actions.reorder(orderedDays);
+    return;
+  }
+
   await props.actions.reorder(orderedDays);
 }
 
