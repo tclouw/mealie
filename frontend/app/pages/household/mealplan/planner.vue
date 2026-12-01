@@ -200,12 +200,18 @@
 
       <v-row />
     </div>
+    <MealPlanPrintView
+      v-if="isTableView"
+      :mealplans="plans"
+      :first-day-of-week="firstDayOfWeek"
+    />
   </v-container>
 </template>
 
 <script setup lang="ts">
 import { addDays, addWeeks, differenceInCalendarDays, format, isSameDay, isValid, parseISO } from "date-fns";
 import GroupMealPlanCalendarDialog from "~/components/Domain/Household/GroupMealPlanCalendarDialog.vue";
+import MealPlanPrintView from "~/components/Domain/Mealplan/MealPlanPrintView.vue";
 import RecipeDialogAddToShoppingList from "~/components/Domain/Recipe/RecipeDialogAddToShoppingList.vue";
 import { useAddToShoppingListDialog } from "~/composables/shopping-list-page/use-add-to-shopping-list-dialog";
 import type { MealsByDate } from "~/composables/use-group-mealplan";
