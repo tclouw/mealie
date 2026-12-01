@@ -162,7 +162,7 @@ describe("MealPlanTableView", () => {
         {
           date: wStart,
           meals: [
-            makePlanEntry({ id: 1, date: "2026-11-30", entryType: "snack", title: `${DAY_NOTE_PREFIX}Shanée @ CW`, recipeId: null }),
+            makePlanEntry({ id: 1, date: "2026-11-30", entryType: "snack", title: `${DAY_NOTE_PREFIX}Soccer practice`, recipeId: null }),
             makePlanEntry({ id: 2, date: "2026-11-30", entryType: "lunch", recipeId: "r1", recipe: pasta, recipeScale: 2 }),
             makePlanEntry({ id: 3, date: "2026-11-30", entryType: "dinner", title: "Takeaways", recipeId: null }),
             makePlanEntry({ id: 4, date: "2026-11-30", entryType: "dessert", title: "Piesangbrood", recipeId: null }),
@@ -176,7 +176,7 @@ describe("MealPlanTableView", () => {
     expect(headers).toEqual(["Day", "Lunch", "Dinner", "Notes"]);
 
     // Day note stripped, recipe link + 2x scale rendered, dessert placed in Notes
-    expect(wrapper.text()).toContain("Shanée @ CW");
+    expect(wrapper.text()).toContain("Soccer practice");
     expect(wrapper.text()).not.toContain(DAY_NOTE_PREFIX);
     expect(wrapper.find("a[href='/g/home/r/penne-pasta']").exists()).toBe(true);
     expect(wrapper.text()).toContain("2x");
@@ -185,14 +185,14 @@ describe("MealPlanTableView", () => {
     // Inline day note creation
     await wrapper.get("[data-test='add-day-note-2026-11-30']").trigger("click");
     const dayInput = wrapper.get("[data-test='day-note-input-2026-11-30']");
-    await dayInput.setValue("Swem @ CW");
+    await dayInput.setValue("Swim practice");
     await dayInput.trigger("keyup.enter");
 
     expect(actions.createOne).toHaveBeenCalledWith({
       date: "2026-11-30",
       endDate: null,
       entryType: "snack",
-      title: `${DAY_NOTE_PREFIX}Swem @ CW`,
+      title: `${DAY_NOTE_PREFIX}Swim practice`,
       text: "",
       recipeId: null,
       recipeScale: 1,
@@ -319,7 +319,7 @@ describe("MealPlanTableView", () => {
           {
             date: wStart,
             meals: [
-              makePlanEntry({ id: 1, date: "2026-11-30", entryType: "snack", title: `${DAY_NOTE_PREFIX}Swem @ CW`, recipeId: null }),
+              makePlanEntry({ id: 1, date: "2026-11-30", entryType: "snack", title: `${DAY_NOTE_PREFIX}Swim practice`, recipeId: null }),
             ],
           },
         ],
@@ -361,11 +361,11 @@ describe("MealPlanTableView", () => {
     // Existing day note editable on mobile
     await mobileWrapper.get("[data-test='edit-day-note-1']").trigger("click");
     const editInput = mobileWrapper.get("[data-test='edit-day-note-input-1']");
-    await editInput.setValue("Ry Pringle toe");
+    await editInput.setValue("Weekend trip");
     await editInput.trigger("keyup.enter");
     expect(actions.updateOne).toHaveBeenCalledWith(expect.objectContaining({
       id: 1,
-      title: `${DAY_NOTE_PREFIX}Ry Pringle toe`,
+      title: `${DAY_NOTE_PREFIX}Weekend trip`,
     }));
   });
 });

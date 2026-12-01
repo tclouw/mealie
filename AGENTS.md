@@ -215,6 +215,12 @@ Read `CONTRIBUTING.md` first. Its "Writing Style" section sets the rules for PR 
 - Are Alembic migrations included for schema changes?
 - Are migrations tested against both SQLite and PostgreSQL?
 
+**Privacy, Personal Info & Secrets (MANDATORY on every PR and commit):**
+- This fork is a **public** repository — inspect the full diff (`git diff`) of every commit and PR before pushing or opening a PR.
+- Block and scrub **any personal information**: private LAN IP addresses (e.g., `192.168.x.x`, `10.x.x.x`, Tailscale IPs), internal hostnames/domains, MAC addresses, SSH aliases/keys/usernames, personal emails, or real household/family names in code, comments, fixtures, or tests.
+- Block and scrub **any secrets or credentials**: API keys, personal access tokens (`ghp_`, `gho_`, `sk-`, etc.), passwords, cookies, webhook URLs, or `.env` values.
+- Keep local machine, deployment, LAN, and SSH notes strictly in git-ignored `CLAUDE.local.md` (excluded via `.git/info/exclude`) — read it if present, never commit it.
+
 ### Review Etiquette
 
 - Be constructive and specific in feedback
