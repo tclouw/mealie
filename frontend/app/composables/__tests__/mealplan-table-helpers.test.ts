@@ -40,8 +40,8 @@ function meal(id: number, overrides: Partial<PlanEntryOut> = {}): PlanEntryOut {
 
 describe("day note prefix helpers", () => {
   test("identifies note entries starting with the day-note prefix", () => {
-    expect(isDayNote(meal(1, { recipeId: null, recipe: null, title: `${DAY_NOTE_PREFIX}Swem @ CW` }))).toBe(true);
-    expect(isDayNote(meal(2, { recipeId: null, recipe: null, title: "Piesangbrood" }))).toBe(false);
+    expect(isDayNote(meal(1, { recipeId: null, recipe: null, title: `${DAY_NOTE_PREFIX}Swim practice` }))).toBe(true);
+    expect(isDayNote(meal(2, { recipeId: null, recipe: null, title: "Banana bread" }))).toBe(false);
   });
 
   test("never classifies a recipe entry as a day note even if its title or recipe name has the prefix", () => {
@@ -51,7 +51,7 @@ describe("day note prefix helpers", () => {
   });
 
   test("formats day-note titles with trimmed whitespace and strips repeated or bare pin prefixes", () => {
-    expect(formatDayNoteTitle("  Swem @ CW  ")).toBe(`${DAY_NOTE_PREFIX}Swem @ CW`);
+    expect(formatDayNoteTitle("  Swim practice  ")).toBe(`${DAY_NOTE_PREFIX}Swim practice`);
     expect(formatDayNoteTitle(`${DAY_NOTE_PREFIX}Already prefixed`)).toBe(`${DAY_NOTE_PREFIX}Already prefixed`);
     expect(formatDayNoteTitle(`  ${DAY_NOTE_PREFIX}  Nested spaces  `)).toBe(`${DAY_NOTE_PREFIX}Nested spaces`);
     expect(formatDayNoteTitle("📌 📌 Double pin")).toBe(`${DAY_NOTE_PREFIX}Double pin`);
@@ -60,7 +60,7 @@ describe("day note prefix helpers", () => {
   });
 
   test("strips single and repeated day-note prefixes cleanly", () => {
-    expect(stripDayNotePrefix(`${DAY_NOTE_PREFIX}Swem @ CW`)).toBe("Swem @ CW");
+    expect(stripDayNotePrefix(`${DAY_NOTE_PREFIX}Swim practice`)).toBe("Swim practice");
     expect(stripDayNotePrefix("📌 📌 Double pin")).toBe("Double pin");
     expect(stripDayNotePrefix("📌")).toBe("");
     expect(stripDayNotePrefix("No prefix")).toBe("No prefix");
@@ -69,7 +69,7 @@ describe("day note prefix helpers", () => {
 
 describe("classifyDayMeals", () => {
   test("routes every entry into its table column while preserving relative order", () => {
-    const dayNote = meal(1, { entryType: "snack", title: `${DAY_NOTE_PREFIX}Shanée @ CW`, recipeId: null });
+    const dayNote = meal(1, { entryType: "snack", title: `${DAY_NOTE_PREFIX}Soccer practice`, recipeId: null });
     const lunch1 = meal(2, { entryType: "lunch", title: "Chicken Schnitzel" });
     const dinner1 = meal(3, { entryType: "dinner", title: "Butter Chicken" });
     const side1 = meal(4, { entryType: "side", title: "Rice" });
@@ -174,7 +174,7 @@ describe("cross-column drag helpers", () => {
     const noteWithBody = meal(1, {
       date: "2026-12-01",
       entryType: "lunch",
-      title: "Swem @ CW",
+      title: "Swim practice",
       text: "Bring goggles",
       recipeId: null,
     });
@@ -184,18 +184,18 @@ describe("cross-column drag helpers", () => {
     expect(payload.date).toBe("2026-12-03");
     expect(payload.endDate).toBeNull();
     expect(payload.entryType).toBe("snack");
-    expect(payload.title).toBe(`${DAY_NOTE_PREFIX}Swem @ CW — Bring goggles`);
+    expect(payload.title).toBe(`${DAY_NOTE_PREFIX}Swim practice — Bring goggles`);
     expect(payload.text).toBe("");
 
     const textOnlyNote = meal(2, {
       date: "2026-12-01",
       entryType: "snack",
       title: "",
-      text: "Ry Pringle toe",
+      text: "Weekend trip",
       recipeId: null,
     });
     const promoted = buildCrossColumnUpdatePayload(textOnlyNote, new Date(2026, 11, 3), "dayNote");
-    expect(promoted.title).toBe(`${DAY_NOTE_PREFIX}Ry Pringle toe`);
+    expect(promoted.title).toBe(`${DAY_NOTE_PREFIX}Weekend trip`);
     expect(promoted.text).toBe("");
   });
 
@@ -244,7 +244,7 @@ describe("shopping list helpers", () => {
 
     const result = consolidateWeekRecipes([
       meal(1, { recipeId: "r-pasta", recipe: pasta, recipeScale: 2 }),
-      meal(2, { recipeId: null, recipe: null, title: `${DAY_NOTE_PREFIX}Swem @ CW` }),
+      meal(2, { recipeId: null, recipe: null, title: `${DAY_NOTE_PREFIX}Swim practice` }),
       meal(3, { recipeId: "r-curry", recipe: curry, recipeScale: undefined as unknown as number }),
       meal(4, { recipeId: "r-pasta", recipe: pasta, recipeScale: 1 }),
     ]);

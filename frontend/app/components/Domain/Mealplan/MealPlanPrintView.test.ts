@@ -28,7 +28,7 @@ describe("MealPlanPrintView", () => {
       {
         date: w1Start,
         meals: [
-          makePlanEntry({ id: 1, date: "2026-11-30", entryType: "snack", title: `${DAY_NOTE_PREFIX}Swem @ CW`, recipeId: null }),
+          makePlanEntry({ id: 1, date: "2026-11-30", entryType: "snack", title: `${DAY_NOTE_PREFIX}Swim practice`, recipeId: null }),
           makePlanEntry({ id: 2, date: "2026-11-30", entryType: "lunch", recipeId: "r1", recipe: pasta, recipeScale: 2 }),
           makePlanEntry({ id: 3, date: "2026-11-30", entryType: "dinner", recipeId: "r2", recipe: curry, recipeScale: 1 }),
           makePlanEntry({ id: 4, date: "2026-11-30", entryType: "dessert", title: "Piesangbrood", text: "Extra ripe", recipeId: null }),
@@ -64,7 +64,7 @@ describe("MealPlanPrintView", () => {
     expect(pages[1]!.find(".print-week-strip").exists()).toBe(false);
 
     const firstRowCells = pages[0]!.findAll("tbody tr")[0]!.findAll("td");
-    expect(firstRowCells[0]!.text()).toContain("Swem @ CW");
+    expect(firstRowCells[0]!.text()).toContain("Swim practice");
     expect(firstRowCells[0]!.text()).not.toContain(DAY_NOTE_PREFIX);
     expect(firstRowCells[1]!.text()).toContain("Penne Pasta (2x)");
     expect(firstRowCells[2]!.text()).toContain("Butter Chicken");
