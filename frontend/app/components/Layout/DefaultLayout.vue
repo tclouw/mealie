@@ -239,7 +239,7 @@ const topLinks = computed<SideBarLink[]>(() => [
   {
     icon: $globals.icons.calendarMultiselect,
     title: i18n.t("meal-plan.meal-planner"),
-    to: "/household/mealplan/planner/view",
+    to: "/household/mealplan/planner",
     restricted: true,
   },
   {

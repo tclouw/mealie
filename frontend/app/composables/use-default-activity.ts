@@ -17,7 +17,7 @@ const selectableActivities: ActivityRegistry = {
   },
   mealplanner: {
     key: ActivityKey.MEALPLANNER,
-    route: () => "/household/mealplan/planner/view",
+    route: () => "/household/mealplan/planner",
     label: i18n => i18n.t("meal-plan.meal-planner"),
   },
   shopping_list: {

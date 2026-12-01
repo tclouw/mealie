@@ -24,10 +24,12 @@ export enum ImagePosition {
 }
 
 export type MealPlanViewMode = "weeks" | "days";
+export type MealPlanPageView = "table" | "cards" | "edit";
 
 export interface UserMealPlanPreferences {
   /** "days" shows an arbitrary range of days and leaves out meals planned for a whole week */
   mode: MealPlanViewMode;
+  defaultView: MealPlanPageView;
   numberOfDaysPast: number;
   numberOfDays: number;
   numberOfWeeksPast: number;
@@ -95,6 +97,7 @@ export function useUserMealPlanPreferences(): Ref<UserMealPlanPreferences> {
     "meal-planner-preferences",
     {
       mode: "weeks" as MealPlanViewMode,
+      defaultView: "table" as MealPlanPageView,
       numberOfDaysPast: 0,
       numberOfDays: 7,
       numberOfWeeksPast: 0,

@@ -1,173 +1,205 @@
 <template>
   <v-container>
-    <RecipeDialogAddToShoppingList
-      v-if="shoppingLists"
-      v-model="shoppingListDialog"
-      :recipes="weekRecipesWithScales"
-      :shopping-lists="shoppingLists"
-      @list-created="addShoppingList"
-    />
-    <GroupMealPlanCalendarDialog v-model="calendarDialog" />
-    <!-- range navigation and page actions share one toolbar, kept apart from the plan below -->
-    <div class="d-flex flex-wrap align-center ga-2">
-      <div class="range-nav d-flex align-center ga-2">
-        <v-btn :icon="$globals.icons.chevronLeft" flat rounded="md" density="comfortable" @click="() => changeWeek(-1)" />
-        <v-menu
-          v-model="state.picker"
-          :close-on-content-click="false"
-          transition="scale-transition"
-          offset-y
-          min-width="auto"
+    <div class="d-print-none">
+      <RecipeDialogAddToShoppingList
+        v-if="shoppingLists"
+        v-model="shoppingListDialog"
+        :recipes="weekRecipesWithScales"
+        :shopping-lists="shoppingLists"
+        @list-created="addShoppingList"
+      />
+      <GroupMealPlanCalendarDialog v-model="calendarDialog" />
+      <!-- range navigation and page actions share one toolbar, kept apart from the plan below -->
+      <div class="d-flex flex-wrap align-center ga-2">
+        <div class="range-nav d-flex align-center ga-2">
+          <v-btn :icon="$globals.icons.chevronLeft" flat rounded="md" density="comfortable" @click="() => changeWeek(-1)" />
+          <v-menu
+            v-model="state.picker"
+            :close-on-content-click="false"
+            transition="scale-transition"
+            offset-y
+            min-width="auto"
+          >
+            <template #activator="{ props }">
+              <v-btn
+                class="range-button"
+                color="primary"
+                v-bind="props"
+              >
+                <v-icon start>
+                  {{ $globals.icons.calendar }}
+                </v-icon>
+                {{ $d(visibleRange.start, "short") }} - {{ $d(visibleRange.end, "short") }}
+              </v-btn>
+            </template>
+
+            <v-card>
+              <MealPlanDatePicker
+                v-model="state.range"
+                hide-header
+                :multiple="'range'"
+                :first-day-of-week="firstDayOfWeek"
+                :local="$i18n.locale"
+              />
+
+              <template v-if="isDaysMode">
+                <v-card-text>
+                  <v-number-input
+                    v-model="numberOfDaysPast"
+                    :min="0"
+                    inset
+                    :label="$t('meal-plan.numberOfDaysPast-label')"
+                    :hint="$t('meal-plan.numberOfDaysPast-hint')"
+                    persistent-hint
+                  />
+                </v-card-text>
+
+                <v-card-text>
+                  <v-number-input
+                    v-model="numberOfDays"
+                    :min="1"
+                    inset
+                    :label="$t('meal-plan.numberOfDays-label')"
+                    :hint="$t('meal-plan.numberOfDays-hint')"
+                    persistent-hint
+                  />
+                </v-card-text>
+              </template>
+              <template v-else>
+                <v-card-text>
+                  <v-number-input
+                    v-model="numberOfWeeksPast"
+                    :min="0"
+                    inset
+                    :label="$t('meal-plan.numberOfWeeksPast-label')"
+                    :hint="$t('meal-plan.numberOfWeeksPast-hint')"
+                    persistent-hint
+                  />
+                </v-card-text>
+
+                <v-card-text>
+                  <v-number-input
+                    v-model="numberOfWeeks"
+                    :min="1"
+                    inset
+                    :label="$t('meal-plan.numberOfWeeks-label')"
+                    :hint="$t('meal-plan.numberOfWeeks-hint')"
+                    persistent-hint
+                  />
+                </v-card-text>
+              </template>
+            </v-card>
+          </v-menu>
+          <v-btn :icon="$globals.icons.chevronRight" flat rounded="md" density="comfortable" @click="() => changeWeek(1)" />
+        </div>
+        <v-btn-toggle
+          v-model="mealPlanPreferences.mode"
+          mandatory
+          divided
+          variant="outlined"
+          color="primary"
+          density="comfortable"
         >
-          <template #activator="{ props }">
-            <v-btn
-              class="range-button"
+          <v-btn value="weeks">
+            <v-badge
+              :model-value="hiddenWeekMealCount > 0"
+              :content="hiddenWeekMealCount"
               color="primary"
-              v-bind="props"
+              inline
             >
+              <span :class="{ 'me-1': hiddenWeekMealCount > 0 }">{{ $t("meal-plan.weeks") }}</span>
+            </v-badge>
+            <v-tooltip v-if="hiddenWeekMealCount > 0" activator="parent" location="bottom">
+              {{ $t("meal-plan.week-meals-hidden", hiddenWeekMealCount) }}
+            </v-tooltip>
+          </v-btn>
+          <v-btn value="days">
+            {{ $t("meal-plan.days") }}
+          </v-btn>
+        </v-btn-toggle>
+        <div class="d-flex flex-wrap align-center ga-2 ms-auto">
+          <v-btn-toggle
+            :model-value="activeView"
+            mandatory
+            divided
+            variant="outlined"
+            color="primary"
+            density="comfortable"
+            @update:model-value="switchView"
+          >
+            <v-btn value="table">
+              <v-icon start>
+                {{ $globals.icons.manageData }}
+              </v-icon>
+              Table
+            </v-btn>
+            <v-btn value="cards">
               <v-icon start>
                 {{ $globals.icons.calendar }}
               </v-icon>
-              {{ $d(visibleRange.start, "short") }} - {{ $d(visibleRange.end, "short") }}
+              Cards
             </v-btn>
-          </template>
-
-          <v-card>
-            <MealPlanDatePicker
-              v-model="state.range"
-              hide-header
-              :multiple="'range'"
-              :first-day-of-week="firstDayOfWeek"
-              :local="$i18n.locale"
-            />
-
-            <template v-if="isDaysMode">
-              <v-card-text>
-                <v-number-input
-                  v-model="numberOfDaysPast"
-                  :min="0"
-                  inset
-                  :label="$t('meal-plan.numberOfDaysPast-label')"
-                  :hint="$t('meal-plan.numberOfDaysPast-hint')"
-                  persistent-hint
-                />
-              </v-card-text>
-
-              <v-card-text>
-                <v-number-input
-                  v-model="numberOfDays"
-                  :min="1"
-                  inset
-                  :label="$t('meal-plan.numberOfDays-label')"
-                  :hint="$t('meal-plan.numberOfDays-hint')"
-                  persistent-hint
-                />
-              </v-card-text>
-            </template>
-            <template v-else>
-              <v-card-text>
-                <v-number-input
-                  v-model="numberOfWeeksPast"
-                  :min="0"
-                  inset
-                  :label="$t('meal-plan.numberOfWeeksPast-label')"
-                  :hint="$t('meal-plan.numberOfWeeksPast-hint')"
-                  persistent-hint
-                />
-              </v-card-text>
-
-              <v-card-text>
-                <v-number-input
-                  v-model="numberOfWeeks"
-                  :min="1"
-                  inset
-                  :label="$t('meal-plan.numberOfWeeks-label')"
-                  :hint="$t('meal-plan.numberOfWeeks-hint')"
-                  persistent-hint
-                />
-              </v-card-text>
-            </template>
-          </v-card>
-        </v-menu>
-        <v-btn :icon="$globals.icons.chevronRight" flat rounded="md" density="comfortable" @click="() => changeWeek(1)" />
-      </div>
-      <v-btn-toggle
-        v-model="mealPlanPreferences.mode"
-        mandatory
-        divided
-        variant="outlined"
-        color="primary"
-        density="comfortable"
-      >
-        <v-btn value="weeks">
-          <v-badge
-            :model-value="hiddenWeekMealCount > 0"
-            :content="hiddenWeekMealCount"
+            <v-btn value="edit">
+              <v-icon start>
+                {{ $globals.icons.edit }}
+              </v-icon>
+              {{ $t("general.edit") }}
+            </v-btn>
+          </v-btn-toggle>
+          <v-btn
+            v-if="isTableView"
+            variant="outlined"
             color="primary"
-            inline
+            density="comfortable"
+            :prepend-icon="$globals.icons.printer"
+            @click="printMealPlan"
           >
-            <span :class="{ 'me-1': hiddenWeekMealCount > 0 }">{{ $t("meal-plan.weeks") }}</span>
-          </v-badge>
-          <v-tooltip v-if="hiddenWeekMealCount > 0" activator="parent" location="bottom">
-            {{ $t("meal-plan.week-meals-hidden", hiddenWeekMealCount) }}
-          </v-tooltip>
-        </v-btn>
-        <v-btn value="days">
-          {{ $t("meal-plan.days") }}
-        </v-btn>
-      </v-btn-toggle>
-      <BaseButtonGroup
-        class="d-flex ms-auto"
-        :buttons="[
-          edit ? {
-            icon: $globals.icons.calendar,
-            text: $t('general.view'),
-            event: 'view',
-          } : {
-            icon: $globals.icons.edit,
-            text: $t('general.edit'),
-            event: 'edit',
-          },
-          {
-            icon: $globals.icons.dotsVertical,
-            text: '',
-            event: 'three-dot',
-            children: [
+            {{ $t("general.print") }}
+          </v-btn>
+          <BaseButtonGroup
+            class="d-flex"
+            :buttons="[
               {
-                icon: $globals.icons.cartCheck,
-                text: $t('meal-plan.add-all-to-list'),
-                event: 'add-to-list',
-                disabled: !hasRecipes,
+                icon: $globals.icons.dotsVertical,
+                text: '',
+                event: 'three-dot',
+                children: [
+                  {
+                    icon: $globals.icons.cartCheck,
+                    text: $t('meal-plan.add-all-to-list'),
+                    event: 'add-to-list',
+                    disabled: !hasRecipes,
+                  },
+                  {
+                    icon: $globals.icons.calendar,
+                    text: $t('meal-plan.calendar-feed'),
+                    event: 'calendar-feed',
+                  },
+                  {
+                    icon: $globals.icons.cog,
+                    text: $t('general.settings'),
+                    event: 'settings',
+                  },
+                ],
               },
-              {
-                icon: $globals.icons.calendar,
-                text: $t('meal-plan.calendar-feed'),
-                event: 'calendar-feed',
-              },
-              {
-                icon: $globals.icons.cog,
-                text: $t('general.settings'),
-                event: 'settings',
-              },
-            ],
-          },
-        ]"
-        @add-to-list="addAllToList"
-        @edit="router.push({ name: TABS.edit, query: route.query })"
-        @view="router.push({ name: TABS.view, query: route.query })"
-        @settings="router.push('/household/mealplan/settings')"
-        @calendar-feed="calendarDialog = true"
-      />
-    </div>
-    <v-divider class="my-4" />
-    <div>
-      <NuxtPage
-        :mealplans="plans"
-        :actions="actions"
-      />
-    </div>
+            ]"
+            @add-to-list="addAllToList"
+            @settings="router.push('/household/mealplan/settings')"
+            @calendar-feed="calendarDialog = true"
+          />
+        </div>
+      </div>
+      <v-divider class="my-4" />
+      <div>
+        <NuxtPage
+          :mealplans="plans"
+          :actions="actions"
+          :first-day-of-week="firstDayOfWeek"
+        />
+      </div>
 
-    <v-row />
+      <v-row />
+    </div>
   </v-container>
 </template>
 
@@ -179,14 +211,16 @@ import { useAddToShoppingListDialog } from "~/composables/shopping-list-page/use
 import type { MealsByDate } from "~/composables/use-group-mealplan";
 import { getScaledRecipes, getWeekRange, useMealplans } from "~/composables/use-group-mealplan";
 import { useHouseholdSelf } from "~/composables/use-households";
+import type { MealPlanPageView } from "~/composables/use-users/preferences";
 import { useUserMealPlanPreferences } from "~/composables/use-users/preferences";
 
 definePageMeta({
   middleware: ["auth"],
 });
 
-const TABS = {
-  view: "household-mealplan-planner-view",
+const TABS: Record<MealPlanPageView, string> = {
+  table: "household-mealplan-planner-table",
+  cards: "household-mealplan-planner-view",
   edit: "household-mealplan-planner-edit",
 };
 
@@ -228,17 +262,45 @@ watch(numberOfWeeks, (val) => {
   mealPlanPreferences.value.numberOfWeeks = Number(val);
 });
 
-// Force to /view if current route is /planner
-if (route.path === "/household/mealplan/planner") {
-  router.push({
-    name: TABS.view,
-    query: route.query,
-  });
+function resolvePreferredTab(): string {
+  const pref = mealPlanPreferences.value.defaultView;
+  return TABS[pref] ?? TABS.table;
 }
 
-const edit = computed(() => {
-  return route.path.startsWith("/household/mealplan/planner/edit");
+const activeView = computed<MealPlanPageView>(() => {
+  if (route.path.startsWith("/household/mealplan/planner/edit")) {
+    return "edit";
+  }
+  if (route.path.startsWith("/household/mealplan/planner/view")) {
+    return "cards";
+  }
+  return "table";
 });
+
+const isTableView = computed(() => activeView.value === "table");
+
+function switchView(view: MealPlanPageView) {
+  mealPlanPreferences.value.defaultView = view;
+  router.push({ name: TABS[view], query: route.query });
+}
+
+function printMealPlan() {
+  window.print();
+}
+
+// Redirect /planner to the user's remembered view (defaulting to /table)
+watch(
+  () => route.path,
+  (path) => {
+    if (path === "/household/mealplan/planner" || path === "/household/mealplan/planner/") {
+      router.replace({
+        name: resolvePreferredTab(),
+        query: route.query,
+      });
+    }
+  },
+  { immediate: true },
+);
 
 function safeParseISO(date: string, fallback: Date | undefined = undefined) {
   try {
@@ -323,7 +385,7 @@ watch(visibleRange, ({ start, end }) => {
 watch(visibleRange, (newRange) => {
   // Keep current route name and params, just update the query
   router.replace({
-    name: route.name || TABS.view,
+    name: route.name === "household-mealplan-planner" || !route.name ? resolvePreferredTab() : route.name,
     params: route.params,
     query: {
       ...route.query,
