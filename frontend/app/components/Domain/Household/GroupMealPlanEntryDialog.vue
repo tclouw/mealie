@@ -168,11 +168,15 @@ interface Props {
   date?: Date | null;
   /** Set when creating an entry for a week rather than a specific day */
   endDate?: Date | null;
+  defaultEntryType?: PlanEntryType;
+  defaultEntryMode?: "recipe" | "note";
 }
 const props = withDefaults(defineProps<Props>(), {
   entry: null,
   date: null,
   endDate: null,
+  defaultEntryType: "dinner",
+  defaultEntryMode: "recipe",
 });
 
 const emit = defineEmits<{
@@ -225,10 +229,10 @@ function parseEntryDate(date: string) {
 }
 
 function initialize() {
-  entryMode.value = props.entry && !props.entry.recipeId ? "note" : "recipe";
+  entryMode.value = props.entry ? (!props.entry.recipeId ? "note" : "recipe") : props.defaultEntryMode;
   selectedDate.value = props.entry ? parseEntryDate(props.entry.date) : props.date ?? new Date();
   isWeekEntry.value = props.entry ? !!props.entry.endDate : !!props.endDate;
-  entryType.value = props.entry?.entryType ?? "dinner";
+  entryType.value = props.entry?.entryType ?? props.defaultEntryType;
   recipe.value = props.entry?.recipe ?? null;
   recipeScale.value = props.entry?.recipeScale ?? 1;
   title.value = props.entry?.title ?? "";
