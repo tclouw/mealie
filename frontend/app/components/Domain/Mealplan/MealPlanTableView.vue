@@ -1203,7 +1203,9 @@ async function confirmUpdateShoppingList() {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: color 0.12s ease, background-color 0.12s ease;
+  transition:
+    color 0.12s ease,
+    background-color 0.12s ease;
 }
 
 .meal-cell:hover .cell-plus-btn,

@@ -188,7 +188,13 @@ function rowHeightPercent(dayCount: number): string {
     display: block !important;
     color: #000;
     background: #fff;
-    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-family:
+      system-ui,
+      -apple-system,
+      BlinkMacSystemFont,
+      "Segoe UI",
+      Roboto,
+      sans-serif;
     padding: 0;
     width: 100%;
     -webkit-print-color-adjust: exact;

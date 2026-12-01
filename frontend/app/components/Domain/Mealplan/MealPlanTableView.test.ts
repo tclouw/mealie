@@ -63,18 +63,18 @@ vi.mock("vue-draggable-plus", () => ({
 }));
 
 const stubs = {
-  GroupMealPlanEntryDialog: {
+  "GroupMealPlanEntryDialog": {
     props: ["modelValue", "entry", "date", "defaultEntryType", "defaultEntryMode"],
     template: `<div data-test="entry-dialog" :data-open="String(modelValue)" :data-type="defaultEntryType" :data-mode="defaultEntryMode" />`,
   },
-  RecipeDialogAddToShoppingList: { template: "<div />" },
-  BaseDialog: {
+  "RecipeDialogAddToShoppingList": { template: "<div />" },
+  "BaseDialog": {
     props: ["modelValue", "title"],
     emits: ["update:modelValue", "submit"],
     template: `<div v-if="modelValue" data-test="confirm-dialog" :data-title="title"><slot /><button data-test="confirm-submit" @click="$emit('submit')">Confirm</button></div>`,
   },
-  BaseButtonGroup: { template: "<div />" },
-  NuxtLink: {
+  "BaseButtonGroup": { template: "<div />" },
+  "NuxtLink": {
     props: ["to"],
     template: `<a :href="to"><slot /></a>`,
   },

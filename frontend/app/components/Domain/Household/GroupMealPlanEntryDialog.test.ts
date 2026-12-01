@@ -18,14 +18,14 @@ vi.mock("~/composables/use-households", () => ({
 }));
 
 const stubs = {
-  BaseDialog: {
+  "BaseDialog": {
     props: ["modelValue", "submitDisabled"],
     emits: ["update:modelValue", "submit"],
     template: `<div><slot /><button data-test="submit-btn" :disabled="submitDisabled" @click="$emit('submit')">Submit</button></div>`,
   },
-  MealPlanDatePicker: { template: "<div />" },
-  RecipeScaleEditButton: { template: "<div />" },
-  RecipeSelector: {
+  "MealPlanDatePicker": { template: "<div />" },
+  "RecipeScaleEditButton": { template: "<div />" },
+  "RecipeSelector": {
     props: ["modelValue"],
     emits: ["update:modelValue"],
     template: "<div data-test='recipe-selector' />",
