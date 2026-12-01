@@ -214,17 +214,26 @@ function rowHeightPercent(dayCount: number): string {
 </script>
 
 <style>
-@page mealplan-a4 {
-  size: A4 portrait;
-  margin: 12mm;
-}
-
 @media print {
-  body,
-  html {
+  html:has(.mealplan-print-container),
+  body:has(.mealplan-print-container),
+  body:has(.mealplan-print-container) .v-application,
+  body:has(.mealplan-print-container) .v-application__wrap,
+  body:has(.mealplan-print-container) .v-main {
+    --v-layout-left: 0px !important;
+    --v-layout-right: 0px !important;
+    --v-layout-top: 0px !important;
+    --v-layout-bottom: 0px !important;
     margin: 0 !important;
+    padding: 0 !important;
+    min-height: 0 !important;
+    height: auto !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
     background: #fff !important;
     color: #000 !important;
+    overflow: visible !important;
   }
 
   .mealplan-print-container {
@@ -238,23 +247,12 @@ function rowHeightPercent(dayCount: number): string {
       "Segoe UI",
       Roboto,
       sans-serif;
+    margin: 0;
     padding: 0;
     width: 100%;
+    box-sizing: border-box;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
-  }
-
-  .v-main {
-    display: block;
-    padding: 0 !important;
-    margin: 0 !important;
-  }
-
-  .v-main__wrap {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
   }
 }
 </style>
@@ -265,26 +263,34 @@ function rowHeightPercent(dayCount: number): string {
 }
 
 .mealplan-print-week {
-  page: mealplan-a4;
   display: flex;
   flex-direction: column;
-  height: 266mm;
+  width: 100%;
+  height: 96vh;
+  max-height: 96vh;
   box-sizing: border-box;
+  break-inside: avoid;
+  page-break-inside: avoid;
   break-after: page;
+  page-break-after: always;
 }
 
 .mealplan-print-week--compact {
   height: auto;
+  max-height: none;
   break-after: auto;
+  page-break-after: auto;
   margin-bottom: 12px;
 }
 
 .mealplan-print-week:last-child {
   break-after: auto;
+  page-break-after: auto;
 }
 
 .print-header {
   display: flex;
+  flex-shrink: 0;
   justify-content: space-between;
   align-items: baseline;
   border-bottom: 1.5px solid #000;
@@ -304,6 +310,7 @@ function rowHeightPercent(dayCount: number): string {
 }
 
 .print-week-strip {
+  flex-shrink: 0;
   font-size: 11px;
   border: 1px solid #666;
   padding: 4px 8px;
@@ -318,8 +325,8 @@ function rowHeightPercent(dayCount: number): string {
 
 .print-table {
   width: 100%;
-  flex: 1;
-  height: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
   border-collapse: collapse;
   table-layout: fixed;
   font-size: 12px;
